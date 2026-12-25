@@ -1,0 +1,13 @@
+__pycache__
+*.gfx
+*.md
+*.ps1
+test*
+inventory_sort_patcher.json
+
+assets/
+container-search/
+script/
+backup/
+
+!README.md
