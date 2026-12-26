@@ -5,6 +5,7 @@ import argparse
 import datetime
 import json
 import math
+import re
 import shutil
 import sqlite3
 import stat
@@ -518,6 +519,25 @@ def inject_once(text, anchor, fragment_id, fragment_text, position):
     raise PatcherError("Invalid patch position '{}'.".format(position))
 
 
+def has_initial_inventory_sort_button_refresh(text):
+    """Check the first-tab refresh occurs after selection and before its listener."""
+    selection = re.search(
+        r'inventoryWindow\.selectTab\(params\.default_tab == undefined \? "my_stuff" : params\.default_tab\);',
+        text,
+    )
+    if selection is None:
+        return False
+
+    following = text[selection.end():]
+    refresh = re.search(r'\bupdateInventorySortButton\(\);', following)
+    if refresh is None:
+        return False
+    tab_listener = re.search(
+        r'inventoryWindow\.addEventListener\("TabActivated"', following
+    )
+    return tab_listener is not None and refresh.start() < tab_listener.start()
+
+
 def strip_mod_blocks(text, ignore_lines=()):
     ignored = set(ignore_lines)
     lines = text.splitlines(True)
@@ -971,6 +991,7 @@ def main(argv=None):
                 or 'gotoAndPlay("release")' not in verified_action
                 or 'gotoAndPlay("rollout")' not in verified_action
                 or "inventorySortButton._visible = visibleOnTab;" not in verified_action
+                or not has_initial_inventory_sort_button_refresh(verified_action)
                 or "function resetInventoryCloseButton()" not in verified_action
                 or "inventoryWindow.buttonClose.mouseOver = false;" not in verified_action
                 or "inventoryWindow.buttonClose.gotoAndStop(\"rollout\");" not in verified_action
