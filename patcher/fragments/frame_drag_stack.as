@@ -1,3 +1,4 @@
+   updateInventorySortButton();
    _root.addMessageListener("UpdateItemDragState",function(args)
    {
       inventorySortDragActive = args.dragging == true;
