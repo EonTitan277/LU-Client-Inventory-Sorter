@@ -6,7 +6,7 @@
       {
          if(inventorySortBusy || inventorySortReconcileActive)
          {
-            abortInventorySort("an item drag started during the sort");
+            abortInventorySort("an item drag started during the sort",true);
          }
       }
       updateInventorySortButton();

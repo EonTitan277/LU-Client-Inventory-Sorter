@@ -147,7 +147,7 @@ function showInventorySortStatus(message)
 {
    _global.sendUIMessage("ToggleTooltip",{iTime:4000,bShow:true,strDialogText:message});
 }
-function abortInventorySort(reason)
+function abortInventorySort(reason,silent)
 {
    inventorySortGeneration++;
    inventorySortBusy = false;
@@ -158,7 +158,10 @@ function abortInventorySort(reason)
    inventorySortPendingSnapshot = new Array();
    updateInventorySortButton();
    logInventorySort("ABORT: " + reason);
-   showInventorySortStatus("Inventory sort aborted: " + reason);
+   if(silent != true)
+   {
+      showInventorySortStatus("Inventory sort aborted: " + reason);
+   }
 }
 function isInventorySortConflictActive()
 {
@@ -182,7 +185,6 @@ function isInventorySortConflictActive()
 }
 function startInventorySort()
 {
-   showInventorySortStatus("Sort trigger received: checking Items/My Stuff inventory.");
    if(inventorySortBusy || inventorySortReconcileActive)
    {
       logInventorySort("REJECT: sort already queued");
@@ -399,10 +401,8 @@ function startInventorySort()
       updateInventorySortButton();
       logInventorySort("SNAPSHOT: " + snapshot.length + " Items/My Stuff items; alphabetical by display name; " + unnamedCount + " item(s) use LOT/ID fallback; " + inventorySortQueue.length + " swaps");
       inventorySortQueueIndex = 0;
-      var unnamedStatus = unnamedCount == 0 ? "" : " " + unnamedCount + " item(s) without display names use LOT/ID order.";
       if(inventorySortBusy)
       {
-         showInventorySortStatus("Inventory sort queued: " + inventorySortQueue.length + " move(s). Persistence is not verified." + unnamedStatus);
          sendNextInventorySortMove(generation);
       }
       else
@@ -410,7 +410,6 @@ function startInventorySort()
          logInventorySort("COMPLETE: inventory already in requested category order");
          inventorySortReconcileActive = true;
          updateInventorySortButton();
-         showInventorySortStatus("Items/My Stuff is already in the requested order; verifying inventory." + unnamedStatus);
          startInventorySortReconciliation(0,generation);
       }
       return true;
@@ -615,7 +614,6 @@ function startInventorySortReconciliation(attempt, generation)
       inventorySortBusy = false;
       updateInventorySortButton();
       logInventorySort("COMPLETE: authoritative reconciliation passed");
-      showInventorySortStatus("Inventory sort complete and verified.");
    }
    else
    {

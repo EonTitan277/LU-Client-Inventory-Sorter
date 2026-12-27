@@ -977,7 +977,9 @@ def main(argv=None):
                 )
             if strip_mod_blocks(
                 verified_window, ignore_lines=("var buttonSort;",)
-            ) != strip_mod_blocks(baseline_window):
+            ) != strip_mod_blocks(
+                baseline_window, ignore_lines=("var buttonSort;",)
+            ):
                 raise PatcherError(
                     "Generated GFX verification failed: original InventoryWindow.as "
                     "surrounding code changed unexpectedly."
