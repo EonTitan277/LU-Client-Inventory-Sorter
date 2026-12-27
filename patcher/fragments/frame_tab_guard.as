@@ -1,5 +1,5 @@
-      if(event.tabName != "my_stuff" && (inventorySortBusy || inventorySortReconcileActive))
+      if(event.tabName != "my_stuff" && (ItemsSortBusy || ItemsSortReconcileActive))
       {
-         abortInventorySort("active tab changed",true);
+         abortItemsSort("active tab changed",true);
       }
-      updateInventorySortButton();
+      updateItemsSortButton();

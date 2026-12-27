@@ -1,31 +1,31 @@
-   updateInventorySortButton();
+   updateItemsSortButton();
    _root.addMessageListener("UpdateItemDragState",function(args)
    {
-      inventorySortDragActive = args.dragging == true;
+      ItemsSortDragActive = args.dragging == true;
       if(args.dragging == true)
       {
-         if(inventorySortBusy || inventorySortReconcileActive)
+         if(ItemsSortBusy || ItemsSortReconcileActive)
          {
-            abortInventorySort("an item drag started during the sort",true);
+            abortItemsSort("an item drag started during the sort",true);
          }
       }
-      updateInventorySortButton();
+      updateItemsSortButton();
    });
    _root.addMessageListener("AskStackSplitter",function(args)
    {
-      inventorySortStackSplitActive = true;
-      updateInventorySortButton();
+      ItemsSortStackSplitActive = true;
+      updateItemsSortButton();
    });
    _root.addMessageListener("ToggleStackSplitter",function(args)
    {
       if(args == undefined || args.visible == false)
       {
-         inventorySortStackSplitActive = false;
-         updateInventorySortButton();
+         ItemsSortStackSplitActive = false;
+         updateItemsSortButton();
       }
       else if(args.visible == true)
       {
-         inventorySortStackSplitActive = true;
-         updateInventorySortButton();
+         ItemsSortStackSplitActive = true;
+         updateItemsSortButton();
       }
    });

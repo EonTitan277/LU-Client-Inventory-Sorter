@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-platform release patcher for the LEGO Universe inventory sorter."""
+"""Cross-platform release patcher for the LEGO Universe items sorter."""
 
 import argparse
 import datetime
@@ -364,7 +364,7 @@ def render_category_metadata(category_metadata):
                 "positive.".format(key)
             )
         lines.append(
-            "registerInventorySortLots([{}],{});".format(
+            "registerItemsSortLots([{}],{});".format(
                 ",".join(str(lot) for lot in normalized), category
             )
         )
@@ -529,7 +529,7 @@ def has_initial_inventory_sort_button_refresh(text):
         return False
 
     following = text[selection.end():]
-    refresh = re.search(r'\bupdateInventorySortButton\(\);', following)
+    refresh = re.search(r'\bupdateItemsSortButton\(\);', following)
     if refresh is None:
         return False
     tab_listener = re.search(
@@ -755,7 +755,7 @@ def backup_and_replace(destination, replacement, client_root):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="Patch a user's inventory.gfx with the Inventory Sorter."
+        description="Patch a user's inventory.gfx with the Items Sorter."
     )
     parser.add_argument("--client-root", help="LEGO Universe unpacked client directory")
     parser.add_argument("--assembly-root", help="LCDR Assembly checkout directory")
@@ -799,7 +799,7 @@ def main(argv=None):
     java = resolve_java(java_value)
 
     primary = gfxes[0]
-    work = tempfile.mkdtemp(prefix="LUInventorySorter-")
+    work = tempfile.mkdtemp(prefix="LUItemsSorter-")
     work_root = Path(work)
     try:
         category_metadata = extract_category_metadata(
@@ -846,7 +846,7 @@ def main(argv=None):
                 action_already and window_already and not timeline_changed
             )
             if already_patched:
-                print("Inventory sorter is already patched; no changes are needed.")
+                print("Items sorter is already patched; no changes are needed.")
             else:
                 print(
                     "Dry run: script anchors and built-in button GFX structure "
@@ -987,12 +987,12 @@ def main(argv=None):
 
             if (
                 "inventoryWindow.buttonSort" not in verified_action
-                or "hitArea = inventorySortButton.hitRegion" not in verified_action
+                or "hitArea = ItemsSortButton.hitRegion" not in verified_action
                 or 'gotoAndPlay("rollover")' not in verified_action
                 or 'gotoAndPlay("press")' not in verified_action
                 or 'gotoAndPlay("release")' not in verified_action
                 or 'gotoAndPlay("rollout")' not in verified_action
-                or "inventorySortButton._visible = visibleOnTab;" not in verified_action
+                or "ItemsSortButton._visible = visibleOnTab;" not in verified_action
                 or not has_initial_inventory_sort_button_refresh(verified_action)
                 or "function resetInventoryCloseButton()" not in verified_action
                 or "inventoryWindow.buttonClose.mouseOver = false;" not in verified_action
@@ -1011,7 +1011,7 @@ def main(argv=None):
                 action_already and window_already and not timeline_changed
             )
             if already_patched:
-                print("Inventory sorter is already patched; no changes are needed.")
+                print("Items sorter is already patched; no changes are needed.")
             else:
                 backups = []
                 for destination in gfxes:

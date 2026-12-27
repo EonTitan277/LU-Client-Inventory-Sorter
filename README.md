@@ -1,6 +1,8 @@
-# 📦 LU Client Inventory Sorter
+# 📦 LU Client Items Sorter
 
-This mod is **client-side** the sucessor to my [DLU Inventory Sorter Mod](https://github.com/EonTitan277/DLU-Inventory-Sorter-Mod), meaning it works on *any* server!
+>I would like to thank **u/Terrible-Pop-6705** for rage-baiting me into going back and figuring out how to make a client-side items sorter mod... 😤 And I would like to thank **Xiphoseer** for pointing me in the right direction on which asset to modify! 💖
+
+**LU Client Items Sorter** is the _**client-side**_ sucessor to my [DLU Inventory Sorter Mod](https://github.com/EonTitan277/DLU-Inventory-Sorter-Mod), meaning it works on *any* server!
 
 It adds a **Sort** button to the Items tab of the Backpack which sorts items in this order:
 1. ❤️‍🩹 Healing
@@ -10,9 +12,9 @@ It adds a **Sort** button to the Items tab of the Backpack which sorts items in 
 5. 👔 Gear
 6. ⚔️ Weapons
 
-### Planned feature
+### Upcoming feature:
 
-In the future, I will add an option to customize this sort order through the patcher configuration, so you can choose how item categories are arranged.
+In the future, I will add an option to customize this sort order through the patcher configuration, allowing *you* to choose how item categories are arranged.
 
 ## Requirements
 

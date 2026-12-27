@@ -1,18 +1,18 @@
 var INVENTORY_SORT_PACE_MS = 50;
 var INVENTORY_SORT_RECONCILE_ATTEMPTS = 8;
 var INVENTORY_SORT_RECONCILE_DELAY_MS = 250;
-var inventorySortBusy = false;
-var inventorySortDragActive = false;
-var inventorySortStackSplitActive = false;
-var inventorySortReconcileActive = false;
-var inventorySortGeneration = 0;
-var inventorySortQueue = new Array();
-var inventorySortQueueIndex = 0;
-var inventorySortPendingFinalMap = new Object();
-var inventorySortPendingSnapshot = new Array();
-var inventorySortButton;
+var ItemsSortBusy = false;
+var ItemsSortDragActive = false;
+var ItemsSortStackSplitActive = false;
+var ItemsSortReconcileActive = false;
+var ItemsSortGeneration = 0;
+var ItemsSortQueue = new Array();
+var ItemsSortQueueIndex = 0;
+var ItemsSortPendingFinalMap = new Object();
+var ItemsSortPendingSnapshot = new Array();
+var ItemsSortButton;
 var INVENTORY_SORT_RESTORATIVE_CATEGORY_BY_LOT = new Object();
-function registerInventorySortLots(lots, category)
+function registerItemsSortLots(lots, category)
 {
    var i = 0;
    while(i < lots.length)
@@ -22,7 +22,7 @@ function registerInventorySortLots(lots, category)
    }
 }
 // DYNAMIC_CATEGORY_METADATA
-function getInventorySortCategory(item)
+function getItemsSortCategory(item)
 {
    var restorativeCategory = INVENTORY_SORT_RESTORATIVE_CATEGORY_BY_LOT[Number(item.templateID)];
    if(restorativeCategory != undefined)
@@ -43,7 +43,7 @@ function getInventorySortCategory(item)
    }
    return 3;
 }
-function getInventorySortDisplayName(item)
+function getItemsSortDisplayName(item)
 {
    var displayName = item.displayName;
    if(displayName == undefined || displayName == null || String(displayName) == "")
@@ -60,76 +60,76 @@ function getInventorySortDisplayName(item)
    }
    return String(displayName).toLowerCase();
 }
-function logInventorySort(message)
+function logItemsSort(message)
 {
-   trace("[LU Inventory Sorter] " + message);
+   trace("[LU Items Sorter] " + message);
 }
-function updateInventorySortButton()
+function updateItemsSortButton()
 {
-   if(inventorySortButton == undefined)
+   if(ItemsSortButton == undefined)
    {
       return undefined;
    }
    var visibleOnTab = inventoryWindow != undefined && inventoryWindow.getCurrentTabItemType() == 0;
-   var isBusy = inventorySortBusy || inventorySortReconcileActive;
-   inventorySortButton._visible = visibleOnTab;
-   inventorySortButton.hitTestDisable = isBusy || !visibleOnTab;
-   inventorySortButton._alpha = isBusy || !visibleOnTab ? 45 : 100;
+   var isBusy = ItemsSortBusy || ItemsSortReconcileActive;
+   ItemsSortButton._visible = visibleOnTab;
+   ItemsSortButton.hitTestDisable = isBusy || !visibleOnTab;
+   ItemsSortButton._alpha = isBusy || !visibleOnTab ? 45 : 100;
 }
-function createInventorySortButton()
+function createItemsSortButton()
 {
-   inventorySortButton = inventoryWindow.buttonSort;
-   if(inventorySortButton == undefined || inventorySortButton.hitRegion == undefined)
+   ItemsSortButton = inventoryWindow.buttonSort;
+   if(ItemsSortButton == undefined || ItemsSortButton.hitRegion == undefined)
    {
-      logInventorySort("The built-in buttonSort instance or its hitRegion is missing.");
+      logItemsSort("The built-in buttonSort instance or its hitRegion is missing.");
       return false;
    }
-   inventorySortButton.hitArea = inventorySortButton.hitRegion;
-   inventorySortButton.gotoAndStop("rollout");
-   inventorySortButton.onRollOver = function()
+   ItemsSortButton.hitArea = ItemsSortButton.hitRegion;
+   ItemsSortButton.gotoAndStop("rollout");
+   ItemsSortButton.onRollOver = function()
    {
-      if(inventorySortBusy || inventorySortReconcileActive)
+      if(ItemsSortBusy || ItemsSortReconcileActive)
       {
          return undefined;
       }
       this.gotoAndPlay("rollover");
       _global.sendGameMessage("playSound",{GUID:"{24b13b39-7466-4ec3-afac-e9978dc50a67}"});
    };
-   inventorySortButton.onRollOut = function()
+   ItemsSortButton.onRollOut = function()
    {
-      if(!inventorySortBusy && !inventorySortReconcileActive)
+      if(!ItemsSortBusy && !ItemsSortReconcileActive)
       {
          this.gotoAndPlay("rollout");
       }
    };
-   inventorySortButton.onPress = function()
+   ItemsSortButton.onPress = function()
    {
-      if(!inventorySortBusy && !inventorySortReconcileActive)
+      if(!ItemsSortBusy && !ItemsSortReconcileActive)
       {
          this.gotoAndPlay("press");
          _global.sendGameMessage("playSound",{GUID:"{ff01b1c0-09f2-4950-92ff-be096025fb10}"});
       }
    };
-   inventorySortButton.onRelease = function()
+   ItemsSortButton.onRelease = function()
    {
       this.gotoAndPlay("release");
-      startInventorySort();
+      startItemsSort();
    };
-   inventorySortButton.onReleaseOutside = function()
+   ItemsSortButton.onReleaseOutside = function()
    {
       this.gotoAndPlay("rollout");
    };
-   _global.TooltipMgr.addTooltip(inventorySortButton,{style:"label",linger:0,displaySide:"top",data:{label:"Sort Items"}});
-   positionInventorySortButton();
-   updateInventorySortButton();
+   _global.TooltipMgr.addTooltip(ItemsSortButton,{style:"label",linger:0,displaySide:"top",data:{label:"Sort Items"}});
+   positionItemsSortButton();
+   updateItemsSortButton();
    return true;
 }
-function positionInventorySortButton()
+function positionItemsSortButton()
 {
-   if(inventorySortButton != undefined && inventoryWindow.buttonClose != undefined)
+   if(ItemsSortButton != undefined && inventoryWindow.buttonClose != undefined)
    {
-      inventorySortButton._x = inventoryWindow.buttonClose._x;
-      inventorySortButton._y = inventoryWindow.buttonClose._y + 28;
+      ItemsSortButton._x = inventoryWindow.buttonClose._x;
+      ItemsSortButton._y = inventoryWindow.buttonClose._y + 28;
    }
 }
 function resetInventoryCloseButton()
@@ -143,33 +143,33 @@ function resetInventoryCloseButton()
       inventoryWindow.buttonClose.animating = false;
    }
 }
-function showInventorySortStatus(message)
+function showItemsSortStatus(message)
 {
    _global.sendUIMessage("ToggleTooltip",{iTime:4000,bShow:true,strDialogText:message});
 }
-function abortInventorySort(reason,silent)
+function abortItemsSort(reason,silent)
 {
-   inventorySortGeneration++;
-   inventorySortBusy = false;
-   inventorySortReconcileActive = false;
-   inventorySortQueue = new Array();
-   inventorySortQueueIndex = 0;
-   inventorySortPendingFinalMap = new Object();
-   inventorySortPendingSnapshot = new Array();
-   updateInventorySortButton();
-   logInventorySort("ABORT: " + reason);
+   ItemsSortGeneration++;
+   ItemsSortBusy = false;
+   ItemsSortReconcileActive = false;
+   ItemsSortQueue = new Array();
+   ItemsSortQueueIndex = 0;
+   ItemsSortPendingFinalMap = new Object();
+   ItemsSortPendingSnapshot = new Array();
+   updateItemsSortButton();
+   logItemsSort("ABORT: " + reason);
    if(silent != true)
    {
-      showInventorySortStatus("Inventory sort aborted: " + reason);
+      showItemsSortStatus("Items Sort aborted: " + reason);
    }
 }
-function isInventorySortConflictActive()
+function isItemsSortConflictActive()
 {
-   if(inventorySortDragActive)
+   if(ItemsSortDragActive)
    {
       return "an item drag is active";
    }
-   if(inventorySortStackSplitActive)
+   if(ItemsSortStackSplitActive)
    {
       return "a stack operation is active";
    }
@@ -183,44 +183,44 @@ function isInventorySortConflictActive()
    }
    return "";
 }
-function startInventorySort()
+function startItemsSort()
 {
-   if(inventorySortBusy || inventorySortReconcileActive)
+   if(ItemsSortBusy || ItemsSortReconcileActive)
    {
-      logInventorySort("REJECT: sort already queued");
-      showInventorySortStatus("Inventory sort rejected: a sort is already running.");
+      logItemsSort("REJECT: sort already queued");
+      showItemsSortStatus("Items Sort rejected: a sort is already running.");
       return false;
    }
-   var conflict = isInventorySortConflictActive();
+   var conflict = isItemsSortConflictActive();
    if(conflict != "")
    {
-      logInventorySort("REJECT: " + conflict);
-      showInventorySortStatus("Inventory sort rejected: " + conflict + ".");
+      logItemsSort("REJECT: " + conflict);
+      showItemsSortStatus("Items Sort rejected: " + conflict + ".");
       return false;
    }
    if(inventoryWindow == undefined || widgetAnimator == undefined || !widgetAnimator.isIn())
    {
-      logInventorySort("REJECT: backpack widget is not fully open");
-      showInventorySortStatus("Inventory sort rejected: backpack is not fully open.");
+      logItemsSort("REJECT: backpack widget is not fully open");
+      showItemsSortStatus("Items Sort rejected: backpack is not fully open.");
       return false;
    }
    if(inventoryWindow.getCurrentTabItemType() != 0)
    {
-      logInventorySort("REJECT: active tab is not Items/My Stuff");
-      showInventorySortStatus("Inventory sort rejected: select Items/My Stuff.");
+      logItemsSort("REJECT: active tab is not Items/My Stuff");
+      showItemsSortStatus("Items Sort rejected: select Items/My Stuff.");
       return false;
    }
    var tabData = inventoryWindow.findTabForInventoryType(0);
    if(tabData == undefined || tabData.containerControl == undefined)
    {
-      logInventorySort("ABORT: Items/My Stuff container unavailable");
+      logItemsSort("ABORT: Items/My Stuff container unavailable");
       return false;
    }
    var container = tabData.containerControl;
    var items = container.items;
    if(items == undefined || !(items instanceof Array))
    {
-      logInventorySort("ABORT: invalid Items/My Stuff snapshot");
+      logItemsSort("ABORT: invalid Items/My Stuff snapshot");
       return false;
    }
    var snapshot = new Array();
@@ -233,72 +233,72 @@ function startInventorySort()
       var item = items[i];
       if(item == undefined)
       {
-         abortInventorySort("snapshot contains an undefined item");
+         abortItemsSort("snapshot contains an undefined item");
          return false;
       }
       if(item.id == undefined || item.id == null)
       {
-         abortInventorySort("item at snapshot index " + i + " has no object ID");
+         abortItemsSort("item at snapshot index " + i + " has no object ID");
          return false;
       }
       if(idsSeen[item.id] == true)
       {
-         abortInventorySort("snapshot contains duplicate object ID " + item.id);
+         abortItemsSort("snapshot contains duplicate object ID " + item.id);
          return false;
       }
       idsSeen[item.id] = true;
       if(item.location == undefined || item.location == null || _global.isNaN(item.location))
       {
-         abortInventorySort("item " + item.id + " has no usable location");
+         abortItemsSort("item " + item.id + " has no usable location");
          return false;
       }
       var location = Number(item.location);
       if(location < 0 || location != Math.floor(location) || location >= container.size)
       {
-         abortInventorySort("item " + item.id + " has invalid location " + location);
+         abortItemsSort("item " + item.id + " has invalid location " + location);
          return false;
       }
       if(locationsSeen[location] == true)
       {
-         abortInventorySort("snapshot contains duplicate occupied location " + location);
+         abortItemsSort("snapshot contains duplicate occupied location " + location);
          return false;
       }
       locationsSeen[location] = true;
       if(item.templateID == undefined || item.templateID == null || _global.isNaN(item.templateID))
       {
-         abortInventorySort("item " + item.id + " has no numeric LOT/template ID");
+         abortItemsSort("item " + item.id + " has no numeric LOT/template ID");
          return false;
       }
       if(item.subkey == undefined || item.subkey == null)
       {
-         abortInventorySort("item " + item.id + " has no subkey");
+         abortItemsSort("item " + item.id + " has no subkey");
          return false;
       }
       if(item.type != 0)
       {
-         abortInventorySort("item " + item.id + " is not inventory type 0");
+         abortItemsSort("item " + item.id + " is not inventory type 0");
          return false;
       }
       if(item.inTrade != undefined && item.inTrade == true)
       {
-         abortInventorySort("item " + item.id + " is participating in a trade");
+         abortItemsSort("item " + item.id + " is participating in a trade");
          return false;
       }
       var displayName = "";
       try
       {
-         displayName = getInventorySortDisplayName(item);
+         displayName = getItemsSortDisplayName(item);
       }
       catch(e)
       {
-         abortInventorySort("could not resolve display name for item " + item.id + ": " + e);
+         abortItemsSort("could not resolve display name for item " + item.id + ": " + e);
          return false;
       }
       if(displayName == "")
       {
          unnamedCount++;
       }
-      snapshot.push({item:item,category:getInventorySortCategory(item),displayName:displayName,lot:Number(item.templateID)});
+      snapshot.push({item:item,category:getItemsSortCategory(item),displayName:displayName,lot:Number(item.templateID)});
       i++;
    }
    snapshot.sort(function(a,b)
@@ -356,7 +356,7 @@ function startInventorySort()
          slots[Number(items[i].location)] = items[i];
          i++;
       }
-      inventorySortQueue = new Array();
+      ItemsSortQueue = new Array();
       i = 0;
       while(i < snapshot.length)
       {
@@ -377,83 +377,83 @@ function startInventorySort()
             }
             if(oldLocation < 0)
             {
-               abortInventorySort("desired item " + desired.id + " is missing from the simulated slots");
+               abortItemsSort("desired item " + desired.id + " is missing from the simulated slots");
                return false;
             }
-            inventorySortQueue.push({item:desired,slot:i,oldSlot:oldLocation,occupant:occupant});
+            ItemsSortQueue.push({item:desired,slot:i,oldSlot:oldLocation,occupant:occupant});
             slots[oldLocation] = occupant;
             slots[i] = desired;
          }
          i++;
       }
-      inventorySortGeneration++;
-      var generation = inventorySortGeneration;
-      inventorySortBusy = inventorySortQueue.length > 0;
-      inventorySortPendingSnapshot = snapshot;
-      inventorySortPendingFinalMap = new Object();
+      ItemsSortGeneration++;
+      var generation = ItemsSortGeneration;
+      ItemsSortBusy = ItemsSortQueue.length > 0;
+      ItemsSortPendingSnapshot = snapshot;
+      ItemsSortPendingFinalMap = new Object();
       i = 0;
       while(i < snapshot.length)
       {
          var finalItem = snapshot[i].item;
-         inventorySortPendingFinalMap[finalItem.id] = i;
+         ItemsSortPendingFinalMap[finalItem.id] = i;
          i++;
       }
-      updateInventorySortButton();
-      logInventorySort("SNAPSHOT: " + snapshot.length + " Items/My Stuff items; alphabetical by display name; " + unnamedCount + " item(s) use LOT/ID fallback; " + inventorySortQueue.length + " swaps");
-      inventorySortQueueIndex = 0;
-      if(inventorySortBusy)
+      updateItemsSortButton();
+      logItemsSort("SNAPSHOT: " + snapshot.length + " Items/My Stuff items; alphabetical by display name; " + unnamedCount + " item(s) use LOT/ID fallback; " + ItemsSortQueue.length + " swaps");
+      ItemsSortQueueIndex = 0;
+      if(ItemsSortBusy)
       {
-         sendNextInventorySortMove(generation);
+         sendNextItemsSortMove(generation);
       }
       else
       {
-         logInventorySort("COMPLETE: inventory already in requested category order");
-         inventorySortReconcileActive = true;
-         updateInventorySortButton();
-         startInventorySortReconciliation(0,generation);
+         logItemsSort("COMPLETE: inventory already in requested category order");
+         ItemsSortReconcileActive = true;
+         updateItemsSortButton();
+         startItemsSortReconciliation(0,generation);
       }
       return true;
    }
    catch(e)
    {
-      abortInventorySort("exception during swap generation: " + e);
+      abortItemsSort("exception during swap generation: " + e);
       return false;
    }
 }
-function sendNextInventorySortMove(generation)
+function sendNextItemsSortMove(generation)
 {
-   if(generation != inventorySortGeneration || !inventorySortBusy)
+   if(generation != ItemsSortGeneration || !ItemsSortBusy)
    {
       return undefined;
    }
-   if(inventorySortQueueIndex >= inventorySortQueue.length)
+   if(ItemsSortQueueIndex >= ItemsSortQueue.length)
    {
-      inventorySortBusy = false;
-      logInventorySort("COMPLETE: swap queue sent");
-      inventorySortReconcileActive = true;
-      updateInventorySortButton();
-      inventorySortQueue = new Array();
-      inventorySortQueueIndex = 0;
-      startInventorySortReconciliation(0,generation);
+      ItemsSortBusy = false;
+      logItemsSort("COMPLETE: swap queue sent");
+      ItemsSortReconcileActive = true;
+      updateItemsSortButton();
+      ItemsSortQueue = new Array();
+      ItemsSortQueueIndex = 0;
+      startItemsSortReconciliation(0,generation);
       return undefined;
    }
-   var move = inventorySortQueue[inventorySortQueueIndex];
-   inventorySortQueueIndex++;
+   var move = ItemsSortQueue[ItemsSortQueueIndex];
+   ItemsSortQueueIndex++;
    try
    {
       if(move.item.id == undefined || move.item.subkey == undefined)
       {
-         abortInventorySort("queue item lost object ID or subkey");
+         abortItemsSort("queue item lost object ID or subkey");
          return undefined;
       }
-      logInventorySort("SEND: id=" + move.item.id + " lot=" + move.item.templateID + " slot=" + move.slot + " subkey=" + move.item.subkey);
+      logItemsSort("SEND: id=" + move.item.id + " lot=" + move.item.templateID + " slot=" + move.slot + " subkey=" + move.item.subkey);
       _global.sendGameObjectMessage("localCharacter","MoveItemInInventory",{
          inventoryType:move.item.type,
          iObjID:move.item.id,
          slot:move.slot,
          subkey:move.item.subkey
       });
-      if(generation != inventorySortGeneration || !inventorySortBusy)
+      if(generation != ItemsSortGeneration || !ItemsSortBusy)
       {
          return undefined;
       }
@@ -468,15 +468,15 @@ function sendNextInventorySortMove(generation)
       var queueGeneration = generation;
       _global.setTimeout(gfx.utils.Delegate.create(this,function()
       {
-         sendNextInventorySortMove(queueGeneration);
+         sendNextItemsSortMove(queueGeneration);
       }),INVENTORY_SORT_PACE_MS);
    }
    catch(e)
    {
-      abortInventorySort("exception while sending move " + inventorySortQueueIndex + ": " + e);
+      abortItemsSort("exception while sending move " + ItemsSortQueueIndex + ": " + e);
    }
 }
-function getInventorySortItemCount(item)
+function getItemsSortItemCount(item)
 {
    if(item.stackSize != undefined && item.stackSize != null)
    {
@@ -488,7 +488,7 @@ function getInventorySortItemCount(item)
    }
    return undefined;
 }
-function reconcileInventorySortResult(authoritative)
+function reconcileItemsSortResult(authoritative)
 {
    if(authoritative == undefined || authoritative == null || authoritative.items == undefined || !(authoritative.items instanceof Array))
    {
@@ -502,23 +502,23 @@ function reconcileInventorySortResult(authoritative)
       var item = authoritativeItems[i];
       if(item == undefined || item.id == undefined || item.location == undefined)
       {
-         abortInventorySort("authoritative refresh contains an invalid item");
+         abortItemsSort("authoritative refresh contains an invalid item");
          return false;
       }
       if(actualLocations[item.id] != undefined)
       {
-         abortInventorySort("authoritative refresh contains duplicate object ID " + item.id);
+         abortItemsSort("authoritative refresh contains duplicate object ID " + item.id);
          return false;
       }
       actualLocations[item.id] = Number(item.location);
       i++;
    }
    i = 0;
-   while(i < inventorySortPendingSnapshot.length)
+   while(i < ItemsSortPendingSnapshot.length)
    {
-      var expectedItem = inventorySortPendingSnapshot[i].item;
+      var expectedItem = ItemsSortPendingSnapshot[i].item;
       var actualLocation = actualLocations[expectedItem.id];
-      var expectedLocation = inventorySortPendingFinalMap[expectedItem.id];
+      var expectedLocation = ItemsSortPendingFinalMap[expectedItem.id];
       if(actualLocation == undefined || expectedLocation == undefined || actualLocation != expectedLocation)
       {
          return false;
@@ -531,9 +531,9 @@ function reconcileInventorySortResult(authoritative)
       var current = authoritativeItems[i];
       var foundOriginal = false;
       var j = 0;
-      while(j < inventorySortPendingSnapshot.length)
+      while(j < ItemsSortPendingSnapshot.length)
       {
-         var original = inventorySortPendingSnapshot[j].item;
+         var original = ItemsSortPendingSnapshot[j].item;
          if(original.id == current.id)
          {
             foundOriginal = true;
@@ -541,8 +541,8 @@ function reconcileInventorySortResult(authoritative)
             {
                return false;
             }
-            var originalCount = getInventorySortItemCount(original);
-            var currentCount = getInventorySortItemCount(current);
+            var originalCount = getItemsSortItemCount(original);
+            var currentCount = getItemsSortItemCount(current);
             if(originalCount != undefined && currentCount != undefined && originalCount != currentCount)
             {
                return false;
@@ -557,13 +557,13 @@ function reconcileInventorySortResult(authoritative)
       }
       i++;
    }
-   if(authoritativeItems.length != inventorySortPendingSnapshot.length)
+   if(authoritativeItems.length != ItemsSortPendingSnapshot.length)
    {
       return false;
    }
    return true;
 }
-function restoreInventorySortFromAuthoritative(authoritative)
+function restoreItemsSortFromAuthoritative(authoritative)
 {
    var tabData = inventoryWindow.findTabForInventoryType(0);
    if(tabData == undefined || tabData.containerControl == undefined)
@@ -576,16 +576,16 @@ function restoreInventorySortFromAuthoritative(authoritative)
    tabData.containerControl.render();
    return true;
 }
-function startInventorySortReconciliation(attempt, generation)
+function startItemsSortReconciliation(attempt, generation)
 {
-   if(!inventorySortReconcileActive || generation != inventorySortGeneration)
+   if(!ItemsSortReconcileActive || generation != ItemsSortGeneration)
    {
       return undefined;
    }
    var tabData = inventoryWindow.findTabForInventoryType(0);
    if(tabData == undefined)
    {
-      abortInventorySort("Items/My Stuff container unavailable during reconciliation");
+      abortItemsSort("Items/My Stuff container unavailable during reconciliation");
       return undefined;
    }
    var size = tabData.containerControl.size;
@@ -596,43 +596,43 @@ function startInventorySortReconciliation(attempt, generation)
       {
          _global.setTimeout(gfx.utils.Delegate.create(this,function()
          {
-            startInventorySortReconciliation(attempt + 1,generation);
+            startItemsSortReconciliation(attempt + 1,generation);
          }),INVENTORY_SORT_RECONCILE_DELAY_MS);
       }
       else
       {
-         abortInventorySort("authoritative inventory refresh timed out");
+         abortItemsSort("authoritative inventory refresh timed out");
       }
       return undefined;
    }
-   if(reconcileInventorySortResult(authoritative))
+   if(reconcileItemsSortResult(authoritative))
    {
-      inventorySortReconcileActive = false;
-      inventorySortGeneration++;
-      inventorySortPendingFinalMap = new Object();
-      inventorySortPendingSnapshot = new Array();
-      inventorySortBusy = false;
-      updateInventorySortButton();
-      logInventorySort("COMPLETE: authoritative reconciliation passed");
+      ItemsSortReconcileActive = false;
+      ItemsSortGeneration++;
+      ItemsSortPendingFinalMap = new Object();
+      ItemsSortPendingSnapshot = new Array();
+      ItemsSortBusy = false;
+      updateItemsSortButton();
+      logItemsSort("COMPLETE: authoritative reconciliation passed");
    }
    else
    {
-      if(inventorySortReconcileActive && attempt + 1 < INVENTORY_SORT_RECONCILE_ATTEMPTS)
+      if(ItemsSortReconcileActive && attempt + 1 < INVENTORY_SORT_RECONCILE_ATTEMPTS)
       {
          _global.setTimeout(gfx.utils.Delegate.create(this,function()
          {
-            startInventorySortReconciliation(attempt + 1,generation);
+            startItemsSortReconciliation(attempt + 1,generation);
          }),INVENTORY_SORT_RECONCILE_DELAY_MS);
          return undefined;
       }
-      restoreInventorySortFromAuthoritative(authoritative);
-      inventorySortReconcileActive = false;
-      inventorySortGeneration++;
-      inventorySortPendingFinalMap = new Object();
-      inventorySortPendingSnapshot = new Array();
-      inventorySortBusy = false;
-      updateInventorySortButton();
-      logInventorySort("ABORT: reconciliation mismatch");
-      showInventorySortStatus("Inventory sort failed reconciliation; authoritative inventory restored.");
+      restoreItemsSortFromAuthoritative(authoritative);
+      ItemsSortReconcileActive = false;
+      ItemsSortGeneration++;
+      ItemsSortPendingFinalMap = new Object();
+      ItemsSortPendingSnapshot = new Array();
+      ItemsSortBusy = false;
+      updateItemsSortButton();
+      logItemsSort("ABORT: reconciliation mismatch");
+      showItemsSortStatus("Items Sort failed reconciliation; authoritative inventory restored.");
    }
 }

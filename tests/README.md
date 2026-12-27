@@ -1,4 +1,4 @@
-# Inventory Sorter Tests
+# Items Sorter Tests
 
 These tests protect the sorter’s release patcher and its inventory-button GFX edits. They run locally with Python and use small in-memory/temp fixtures; they do **not** launch LEGO Universe, contact a server, or modify the installed client.
 
@@ -12,7 +12,7 @@ If you’re using the mod rather than contributing to its development, you can i
 
 ## Running the unit tests
 
-From the `LU_Client_Inventory_Sorter` mod root, make the patcher and dev modules importable and run unittest discovery:
+From the mod's root directory, make the patcher and dev modules importable and run unittest discovery:
 
 ```powershell
 $env:PYTHONPATH = (Join-Path (Get-Location) 'patcher')

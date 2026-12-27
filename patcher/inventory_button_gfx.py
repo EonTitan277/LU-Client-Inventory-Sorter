@@ -482,7 +482,7 @@ def main(argv=None):
     except InventoryButtonError as exc:
         parser.exit(1, "Error: {}\n".format(exc))
     print(
-        "Built-in inventory sort button {}."
+        "Built-in items sort button {}."
         .format("added" if changed else "already present")
     )
 

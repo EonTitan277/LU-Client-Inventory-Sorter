@@ -1,1 +1,1 @@
-   createInventorySortButton();
+   createItemsSortButton();

@@ -1,7 +1,7 @@
       resetInventoryCloseButton();
-      if(inventorySortBusy || inventorySortReconcileActive)
+      if(ItemsSortBusy || ItemsSortReconcileActive)
       {
-         abortInventorySort("backpack closed",true);
+         abortItemsSort("backpack closed",true);
       }
-      inventorySortStackSplitActive = false;
-      inventorySortDragActive = false;
+      ItemsSortStackSplitActive = false;
+      ItemsSortDragActive = false;

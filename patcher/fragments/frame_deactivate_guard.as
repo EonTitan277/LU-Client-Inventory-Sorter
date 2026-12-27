@@ -1,6 +1,6 @@
-      if(inventorySortBusy || inventorySortReconcileActive)
+      if(ItemsSortBusy || ItemsSortReconcileActive)
       {
-         abortInventorySort("backpack deactivated",true);
+         abortItemsSort("backpack deactivated",true);
       }
-      inventorySortDragActive = false;
-      inventorySortStackSplitActive = false;
+      ItemsSortDragActive = false;
+      ItemsSortStackSplitActive = false;
