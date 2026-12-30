@@ -12,6 +12,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 from inventory_button_gfx import (
@@ -30,6 +31,104 @@ DEFAULT_CONFIG = SCRIPT_ROOT / "inventory_sort_patcher.json"
 BACKUP_ROOT = MOD_ROOT / "backup"
 MARKER_BEGIN = "// BEGIN LU_INVENTORY_SORTER:"
 MARKER_END = "// END LU_INVENTORY_SORTER:"
+PROGRESS_STAGES = (
+    "Checking patch settings and target files",
+    "Converting CDClient and reading item categories",
+    "Exporting inventory scripts",
+    "Patching sorter scripts",
+    "Importing scripts and updating the button timeline",
+    "Verifying generated inventory GFX",
+    "Installing changes and saving configuration",
+)
+
+
+class ProgressReporter:
+    def __init__(self, stages=PROGRESS_STAGES, stream=None, interval=0.1, enabled=True):
+        self.stages = tuple(stages)
+        self.stream = stream or sys.stderr
+        self.interval = interval
+        self.enabled = enabled
+        self.stage_index = 0
+        self._last_reported_stage = -1
+        self._stop_event = threading.Event()
+        self._thread = None
+        self._interactive = bool(
+            enabled and getattr(self.stream, "isatty", lambda: False)()
+        )
+        self._last_line_length = 0
+
+    def start(self):
+        if not self.enabled or not self.stages:
+            return self
+        if self._interactive:
+            self._render_terminal()
+            self._thread = threading.Thread(target=self._animate, daemon=True)
+            self._thread.start()
+        else:
+            self.advance(0)
+        return self
+
+    def _write_line(self, text):
+        self.stream.write(text + "\n")
+        self.stream.flush()
+
+    def _animate(self):
+        frames = "|/-\\"
+        frame_index = 0
+        while not self._stop_event.wait(self.interval):
+            if self.stage_index >= len(self.stages):
+                break
+            self._render_terminal(frames[frame_index % len(frames)])
+            frame_index += 1
+
+    def advance(self, stage_index):
+        self.stage_index = min(max(stage_index, 0), len(self.stages))
+        if (
+            self.enabled
+            and not self._interactive
+            and self.stages
+            and self.stage_index < len(self.stages)
+            and self.stage_index != self._last_reported_stage
+        ):
+            percent = int(100 * self.stage_index / len(self.stages))
+            self._write_line(
+                "Progress: {}% - {}".format(percent, self.stages[self.stage_index])
+            )
+            self._last_reported_stage = self.stage_index
+        elif self._interactive:
+            self._render_terminal()
+
+    def _render_terminal(self, spinner="|"):
+        if self.stage_index >= len(self.stages):
+            return
+        fraction = self.stage_index / float(len(self.stages))
+        width = 20
+        filled = int(width * fraction)
+        bar = "#" * filled + "-" * (width - filled)
+        text = "\r[{}] {:3.0f}% {} {}".format(
+            bar, fraction * 100, spinner, self.stages[self.stage_index]
+        )
+        self.stream.write(text)
+        self.stream.flush()
+        self._last_line_length = len(text) - 1
+
+    def finish(self, success):
+        self._stop_event.set()
+        if self._thread is not None:
+            self._thread.join()
+        if not self.enabled or not self.stages:
+            return
+        if success:
+            self.stage_index = len(self.stages)
+            if self._interactive:
+                self.stream.write("\r[{}] 100% Complete{}\n".format(
+                    "#" * 20, " " * max(0, self._last_line_length - 32)
+                ))
+            else:
+                self._write_line("Progress: 100% - Complete")
+        elif self._interactive:
+            self.stream.write("\rProgress stopped.\n")
+            self.stream.flush()
 
 
 def read_fragment(name):
@@ -73,6 +172,9 @@ def save_config(path, values):
         "assembly_root": str(values["assembly_root"]) if values["assembly_root"] else None,
         "ffdec": str(values["ffdec"]) if values["ffdec"] else None,
         "java": str(values["java"]) if values["java"] else None,
+        "category_order": normalize_category_order(
+            values.get("category_order")
+        ),
     }
     path.write_text(
         json.dumps(payload, indent=2, sort_keys=True) + "\n",
@@ -218,6 +320,15 @@ RESTORATION_CATEGORIES = (
     ("armor_restoration", "repairarmor", 1),
     ("imagination_restoration", "imagination", 2),
 )
+SORT_CATEGORY_NAMES = (
+    "healing",
+    "armor_restoration",
+    "imagination_restoration",
+    "other",
+    "gear",
+    "weapons",
+)
+DEFAULT_CATEGORY_ORDER = list(SORT_CATEGORY_NAMES)
 RESTORATION_PRIORITY = tuple(
     effect for _key, effect, _category in RESTORATION_CATEGORIES
 )
@@ -340,6 +451,45 @@ def extract_category_metadata(fdb_path, assembly_root, work_root):
     sqlite_path = work_root / "cdclient.sqlite"
     convert_fdb_to_sqlite(fdb_path, assembly_root, sqlite_path)
     return load_category_metadata(sqlite_path)
+
+
+def normalize_category_order(category_order=None):
+    if category_order is None:
+        return list(DEFAULT_CATEGORY_ORDER)
+    if not isinstance(category_order, list):
+        raise PatcherError(
+            "Invalid 'category_order' config: expected a list of category names."
+        )
+
+    normalized = []
+    for category in category_order:
+        if not isinstance(category, str):
+            raise PatcherError(
+                "Invalid 'category_order' config: category names must be strings."
+            )
+        category = category.strip().lower()
+        if category not in SORT_CATEGORY_NAMES or category in normalized:
+            continue
+        normalized.append(category)
+
+    missing = [category for category in SORT_CATEGORY_NAMES if category not in normalized]
+    if missing:
+        raise PatcherError(
+            "Invalid 'category_order' config: missing required categories: {}."
+            .format(", ".join(missing))
+        )
+    return normalized
+
+
+def render_category_order(category_order):
+    normalized = normalize_category_order(category_order)
+    rank_by_category = {
+        SORT_CATEGORY_NAMES.index(category): rank
+        for rank, category in enumerate(normalized)
+    }
+    return "var INVENTORY_SORT_CATEGORY_ORDER = [{}];".format(
+        ",".join(str(rank_by_category[index]) for index in range(len(SORT_CATEGORY_NAMES)))
+    )
 
 
 def render_category_metadata(category_metadata):
@@ -562,7 +712,7 @@ def strip_mod_blocks(text, ignore_lines=()):
     return "".join(output)
 
 
-def patch_frame_action(original, category_metadata):
+def patch_frame_action(original, category_metadata, category_order=None):
     text = original
     marker_ids = []
     definitions = read_fragment("frame_sort_definitions.as")
@@ -574,6 +724,15 @@ def patch_frame_action(original, category_metadata):
         )
     definitions = definitions.replace(
         placeholder, render_category_metadata(category_metadata)
+    )
+    order_placeholder = "// DYNAMIC_CATEGORY_ORDER"
+    if definitions.count(order_placeholder) != 1:
+        raise PatcherError(
+            "Patcher fragment 'frame_sort_definitions.as' must contain exactly "
+            "one dynamic category order placeholder."
+        )
+    definitions = definitions.replace(
+        order_placeholder, render_category_order(category_order)
     )
 
     checks = {
@@ -765,10 +924,23 @@ def main(argv=None):
                         help="Local JSON config path")
     parser.add_argument("--dry-run", action="store_true",
                         help="Validate and report targets without changing GFX files")
+    parser.add_argument("--no-progress", action="store_true",
+                        help="Disable progress output")
     args = parser.parse_args(argv)
 
+    progress = ProgressReporter(enabled=not args.no_progress).start()
+    success = False
+    try:
+        _run_patcher(args, progress)
+        success = True
+    finally:
+        progress.finish(success)
+
+
+def _run_patcher(args, progress):
     config_path = Path(args.config).expanduser()
     config = load_config(config_path)
+    category_order = normalize_category_order(config.get("category_order"))
 
     client_value = args.client_root or config.get("client_root")
     assembly_value = args.assembly_root or config.get("assembly_root")
@@ -802,12 +974,15 @@ def main(argv=None):
     work = tempfile.mkdtemp(prefix="LUItemsSorter-")
     work_root = Path(work)
     try:
+        progress.advance(1)
         category_metadata = extract_category_metadata(
             fdb, assembly_root, work_root
         )
         category_source = render_category_metadata(category_metadata)
+        category_order_source = render_category_order(category_order)
         export_root = work_root / "export"
         export_root.mkdir()
+        progress.advance(2)
         run_ffdec(
             ffdec,
             java,
@@ -824,10 +999,12 @@ def main(argv=None):
         action_original = action_path.read_text(encoding="utf-8")
         window_original = window_path.read_text(encoding="utf-8")
 
+        progress.advance(3)
         action_patched, action_already = patch_frame_action(
-            action_original, category_metadata
+            action_original, category_metadata, category_order
         )
         window_patched, window_already = patch_inventory_window(window_original)
+        progress.advance(4)
 
         if args.dry_run:
             try:
@@ -842,6 +1019,7 @@ def main(argv=None):
                     "Could not validate the built-in sort button GFX change: {}"
                     .format(exc)
                 )
+            progress.advance(5)
             already_patched = (
                 action_already and window_already and not timeline_changed
             )
@@ -853,6 +1031,7 @@ def main(argv=None):
                     "validated."
                 )
         else:
+            progress.advance(4)
             baseline_scripts = work_root / "baseline_scripts"
             shutil.copytree(export_root, baseline_scripts)
             baseline_gfx = work_root / "inventory.baseline.gfx"
@@ -924,6 +1103,7 @@ def main(argv=None):
                     "FFDec did not produce a valid patched GFX."
                 )
 
+            progress.advance(5)
             verify_root = work_root / "verify"
             verify_root.mkdir()
             run_ffdec(
@@ -963,11 +1143,11 @@ def main(argv=None):
             verified_category_block = verified_action[start:end]
             if any(
                 line not in verified_category_block
-                for line in category_source.splitlines()
+                for line in category_source.splitlines() + category_order_source.splitlines()
             ):
                 raise PatcherError(
-                    "Generated GFX verification failed: category metadata from the "
-                    "current cdclient.fdb was missing."
+                    "Generated GFX verification failed: current category metadata or "
+                    "configured category order was missing."
                 )
 
             if strip_mod_blocks(verified_action) != strip_mod_blocks(baseline_action):
@@ -1010,6 +1190,7 @@ def main(argv=None):
             already_patched = (
                 action_already and window_already and not timeline_changed
             )
+            progress.advance(6)
             if already_patched:
                 print("Items sorter is already patched; no changes are needed.")
             else:
@@ -1041,6 +1222,7 @@ def main(argv=None):
             for gfx in gfxes:
                 print("  {}".format(gfx))
 
+        progress.advance(6)
         save_config(
             config_path,
             {
@@ -1048,6 +1230,7 @@ def main(argv=None):
                 "assembly_root": assembly_root,
                 "ffdec": ffdec,
                 "java": Path(java) if java else None,
+                "category_order": category_order,
             },
         )
     finally:

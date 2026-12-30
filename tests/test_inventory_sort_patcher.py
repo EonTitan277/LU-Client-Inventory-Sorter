@@ -1,5 +1,7 @@
 import unittest
+import io
 import tempfile
+import time
 import json
 import sqlite3
 import stat
@@ -50,6 +52,53 @@ def create_category_database(path):
 
 
 class PatcherTests(unittest.TestCase):
+    def test_progress_reporter_shows_phases_without_terminal_carriage_returns(self):
+        output = io.StringIO()
+        progress = patcher.ProgressReporter(
+            stages=("first", "second", "Complete"),
+            stream=output,
+            enabled=True,
+        )
+        progress.start()
+        progress.advance(1)
+        progress.finish(True)
+
+        rendered = output.getvalue()
+        self.assertIn("Progress: 0% - first", rendered)
+        self.assertIn("Progress: 33% - second", rendered)
+        self.assertIn("Progress: 100% - Complete", rendered)
+        self.assertNotIn("\r", rendered)
+
+    def test_progress_reporter_animates_on_tty_and_finishes(self):
+        class TTYStream(io.StringIO):
+            def isatty(self):
+                return True
+
+        output = TTYStream()
+        progress = patcher.ProgressReporter(
+            stages=("working", "Complete"),
+            stream=output,
+            interval=0.01,
+        )
+        progress.start()
+        time.sleep(0.03)
+        progress.advance(1)
+        progress.finish(True)
+
+        self.assertIn("working", output.getvalue())
+        self.assertIn("100% Complete", output.getvalue())
+
+    def test_progress_can_be_disabled(self):
+        output = io.StringIO()
+        progress = patcher.ProgressReporter(
+            stages=("working",), stream=output, enabled=False
+        )
+        progress.start()
+        progress.advance(0)
+        progress.finish(True)
+
+        self.assertEqual(output.getvalue(), "")
+
     def test_json_config_round_trips_paths(self):
         with tempfile.TemporaryDirectory() as temp:
             config_path = Path(temp) / "config.json"
@@ -58,16 +107,56 @@ class PatcherTests(unittest.TestCase):
                 "assembly_root": Path(r"G:\LEGO Universe\LCDR\Assembly"),
                 "ffdec": Path(r"G:\tools\ffdec-cli.exe"),
                 "java": Path(r"C:\Program Files\Java\bin\java.exe"),
+                "category_order": [
+                    "weapons", "gear", "other", "imagination_restoration",
+                    "armor_restoration", "healing",
+                ],
             }
             patcher.save_config(config_path, values)
 
             self.assertEqual(
                 json.loads(config_path.read_text(encoding="utf-8")),
-                {key: str(value) for key, value in values.items()},
+                {
+                    key: str(value) for key, value in values.items()
+                    if key != "category_order"
+                } | {"category_order": values["category_order"]},
             )
             self.assertEqual(patcher.load_config(config_path), json.loads(
                 config_path.read_text(encoding="utf-8")
             ))
+
+    def test_category_order_defaults_and_normalizes_entries(self):
+        self.assertEqual(
+            patcher.normalize_category_order(),
+            patcher.DEFAULT_CATEGORY_ORDER,
+        )
+        self.assertEqual(
+            patcher.normalize_category_order([
+                " WEAPONS ", "unknown", "gear", "gear", "other",
+                "imagination_restoration", "armor_restoration", "healing",
+            ]),
+            [
+                "weapons", "gear", "other", "imagination_restoration",
+                "armor_restoration", "healing",
+            ],
+        )
+
+    def test_category_order_rejects_missing_categories_and_invalid_types(self):
+        with self.assertRaisesRegex(patcher.PatcherError, "missing required categories"):
+            patcher.normalize_category_order(["healing"])
+        with self.assertRaisesRegex(patcher.PatcherError, "expected a list"):
+            patcher.normalize_category_order("healing")
+        with self.assertRaisesRegex(patcher.PatcherError, "must be strings"):
+            patcher.normalize_category_order([1])
+
+    def test_category_order_generates_hard_coded_rank_mapping(self):
+        self.assertEqual(
+            patcher.render_category_order([
+                "weapons", "gear", "other", "imagination_restoration",
+                "armor_restoration", "healing",
+            ]),
+            "var INVENTORY_SORT_CATEGORY_ORDER = [5,4,3,2,1,0];",
+        )
 
     def test_invalid_json_config_is_reported(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -95,17 +184,24 @@ class PatcherTests(unittest.TestCase):
             "   }\n"
             "   );\n"
         )
+        custom_order = [
+            "weapons", "gear", "other", "imagination_restoration",
+            "armor_restoration", "healing",
+        ]
         patched, already = patcher.patch_frame_action(
-            original, category_metadata(healing=[700])
+            original, category_metadata(healing=[700]), custom_order
         )
         self.assertFalse(already)
+        self.assertIn(
+            "var INVENTORY_SORT_CATEGORY_ORDER = [5,4,3,2,1,0];", patched
+        )
         self.assertIn(patcher.MARKER_BEGIN + "frame_sort_definitions", patched)
         self.assertIn(patcher.MARKER_BEGIN + "frame_deactivate_guard", patched)
-        self.assertIn("registerInventorySortLots([700],0);", patched)
+        self.assertIn("registerItemsSortLots([700],0);", patched)
         initial_tab = patched.index(
             'inventoryWindow.selectTab(params.default_tab == undefined ? "my_stuff" : params.default_tab);'
         )
-        first_refresh = patched.index("updateInventorySortButton();", initial_tab)
+        first_refresh = patched.index("updateItemsSortButton();", initial_tab)
         drag_listener = patched.index(
             '_root.addMessageListener("UpdateItemDragState",function(args)',
             initial_tab,
@@ -114,16 +210,24 @@ class PatcherTests(unittest.TestCase):
         self.assertLess(first_refresh, drag_listener)
 
         again, already = patcher.patch_frame_action(
-            patched, category_metadata(healing=[700])
+            patched, category_metadata(healing=[700]), custom_order
         )
         self.assertTrue(already)
         self.assertEqual(patched, again)
+        reordered, already = patcher.patch_frame_action(
+            patched, category_metadata(healing=[700])
+        )
+        self.assertFalse(already)
+        self.assertIn(
+            "var INVENTORY_SORT_CATEGORY_ORDER = [0,1,2,3,4,5];",
+            reordered,
+        )
 
     def test_initial_sort_button_refresh_accepts_ffdec_line_wrapping(self):
         exported = (
             'inventoryWindow.selectTab(params.default_tab == undefined ? "my_stuff" : params.default_tab);\n'
             'var __LU_INVENTORY_SORTER_BEGIN_frame_drag_stack = "marker";\n'
-            'updateInventorySortButton();\n'
+            'updateItemsSortButton();\n'
             'inventoryWindow.addEventListener("TabActivated",function(event)\n'
         )
 
@@ -158,8 +262,12 @@ class PatcherTests(unittest.TestCase):
             "   }\n"
             "   );\n"
         )
+        custom_order = [
+            "weapons", "gear", "other", "imagination_restoration",
+            "armor_restoration", "healing",
+        ]
         patched, _already = patcher.patch_frame_action(
-            original, category_metadata(healing=[700])
+            original, category_metadata(healing=[700]), custom_order
         )
         exported = "\n".join(
             line for line in patched.splitlines()
@@ -167,18 +275,18 @@ class PatcherTests(unittest.TestCase):
             and not line.startswith(patcher.MARKER_END)
         ) + "\n"
         same, already = patcher.patch_frame_action(
-            exported, category_metadata(healing=[700])
+            exported, category_metadata(healing=[700]), custom_order
         )
         self.assertTrue(already)
         self.assertEqual(exported, same)
         refreshed, already = patcher.patch_frame_action(
-            exported, category_metadata(healing=[700, 706])
+            exported, category_metadata(healing=[700, 706]), custom_order
         )
         self.assertFalse(already)
-        self.assertIn("registerInventorySortLots([700,706],0);", refreshed)
-        self.assertNotIn("registerInventorySortLots([700],0);", refreshed)
+        self.assertIn("registerItemsSortLots([700,706],0);", refreshed)
+        self.assertNotIn("registerItemsSortLots([700],0);", refreshed)
         unchanged, already = patcher.patch_frame_action(
-            refreshed, category_metadata(healing=[700, 706])
+            refreshed, category_metadata(healing=[700, 706]), custom_order
         )
         self.assertTrue(already)
         self.assertEqual(refreshed, unchanged)
@@ -204,14 +312,14 @@ class PatcherTests(unittest.TestCase):
         )
 
         self.assertIn(
-            "inventorySortButton = inventoryWindow.buttonSort;", patched
+            "ItemsSortButton = inventoryWindow.buttonSort;", patched
         )
         self.assertIn(
-            "inventorySortButton.hitArea = inventorySortButton.hitRegion;",
+            "ItemsSortButton.hitArea = ItemsSortButton.hitRegion;",
             patched,
         )
         self.assertIn(
-            "inventorySortButton._visible = visibleOnTab;",
+            "ItemsSortButton._visible = visibleOnTab;",
             patched,
         )
         self.assertNotIn("!widgetAnimator.isOut()", patched)
@@ -244,8 +352,8 @@ class PatcherTests(unittest.TestCase):
             original, category_metadata()
         )
         legacy = patched.replace(
-            "inventorySortButton = inventoryWindow.buttonSort;",
-            'inventorySortButton = inventoryWindow.createEmptyMovieClip("inventorySortButton",'
+            "ItemsSortButton = inventoryWindow.buttonSort;",
+            'ItemsSortButton = inventoryWindow.createEmptyMovieClip("inventorySortButton",'
             "inventoryWindow.getNextHighestDepth());",
         )
 
@@ -255,7 +363,7 @@ class PatcherTests(unittest.TestCase):
 
         self.assertFalse(already)
         self.assertIn(
-            "inventorySortButton = inventoryWindow.buttonSort;", refreshed
+            "ItemsSortButton = inventoryWindow.buttonSort;", refreshed
         )
         self.assertNotIn(
             'createEmptyMovieClip("inventorySortButton"', refreshed

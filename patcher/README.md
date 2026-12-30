@@ -14,6 +14,10 @@ FFDec `ffdec-cli.exe` on Windows can be used directly. On Linux and macOS, use `
 
 The patcher stores successful selections in `inventory_sort_patcher.json` beside this script. Set `assembly_root` to the LCDR Assembly checkout directory containing `Cargo.toml`; the patcher runs its `assembly-fdb` converter on each run. Rust/Cargo must be installed and able to build that checkout. JSON support is built into Python, so no additional Python package is needed.
 
+The patcher displays an animated progress bar in interactive terminals and phase-by-phase progress lines when output is redirected. Use `--no-progress` to disable it.
+
+Set `category_order` to all six category names in the desired order: `healing`, `armor_restoration`, `imagination_restoration`, `other`, `gear`, and `weapons`. The default list preserves the original order. Category names are case-insensitive; unknown names and duplicates are ignored, but omitting a required category is an error. The patcher embeds the resulting order as numeric ranks in the GFX, so changing the config requires rerunning the patcher.
+
 Command-line options override the saved values:
 
 ```text
@@ -23,6 +27,7 @@ Command-line options override the saved values:
 --java PATH
 --config PATH
 --dry-run
+--no-progress
 ```
 
 Example:

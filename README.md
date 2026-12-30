@@ -4,7 +4,7 @@
 
 **LU Client Items Sorter** is the _**client-side**_ sucessor to my [DLU Inventory Sorter Mod](https://github.com/EonTitan277/DLU-Inventory-Sorter-Mod), meaning it works on *any* server!
 
-It adds a **Sort** button to the Items tab of the Backpack which sorts items in this order:
+It adds a **Sort** button to the Items tab of the Backpack. By default, items are sorted in this order:
 1. ❤️‍🩹 Healing
 2. 🛡️ Armor restoration
 3. 💡 Imagination restoration
@@ -12,9 +12,9 @@ It adds a **Sort** button to the Items tab of the Backpack which sorts items in 
 5. 👔 Gear
 6. ⚔️ Weapons
 
-### Upcoming feature:
+### Customize the category order
 
-In the future, I will add an option to customize this sort order through the patcher configuration, allowing *you* to choose how item categories are arranged.
+Edit `category_order` in `patcher\inventory_sort_patcher.json` to arrange all six categories. Use these names: `healing`, `armor_restoration`, `imagination_restoration`, `other`, `gear`, and `weapons`. The default list shown above is used when the setting is omitted. Names are case-insensitive; unknown names and duplicates are ignored, while missing required categories produce an error. Rerun the patcher to bake the selected order into the client mod.
 
 ## Requirements
 
@@ -49,7 +49,7 @@ In the future, I will add an option to customize this sort order through the pat
    python .\patcher\inventory_sort_patcher.py
    ```
 
-The patcher backs up each `inventory.gfx` it replaces in this mod's `backup\` folder, updates all detected copies, and verifies the generated GFX before installing it. Keep the backup if you want to restore the original file later.
+The patcher backs up each `inventory.gfx` it replaces in this mod's `backup\` folder, updates all detected copies, and verifies the generated GFX before installing it. It displays an animated progress bar in an interactive terminal and phase updates when output is redirected; add `--no-progress` to disable progress output. Keep the backup if you want to restore the original file later.
 
 ## How it works
 

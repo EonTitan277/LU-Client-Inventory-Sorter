@@ -22,6 +22,7 @@ function registerItemsSortLots(lots, category)
    }
 }
 // DYNAMIC_CATEGORY_METADATA
+// DYNAMIC_CATEGORY_ORDER
 function getItemsSortCategory(item)
 {
    var restorativeCategory = INVENTORY_SORT_RESTORATIVE_CATEGORY_BY_LOT[Number(item.templateID)];
@@ -303,11 +304,11 @@ function startItemsSort()
    }
    snapshot.sort(function(a,b)
    {
-      if(a.category < b.category)
+      if(INVENTORY_SORT_CATEGORY_ORDER[a.category] < INVENTORY_SORT_CATEGORY_ORDER[b.category])
       {
          return -1;
       }
-      if(a.category > b.category)
+      if(INVENTORY_SORT_CATEGORY_ORDER[a.category] > INVENTORY_SORT_CATEGORY_ORDER[b.category])
       {
          return 1;
       }
